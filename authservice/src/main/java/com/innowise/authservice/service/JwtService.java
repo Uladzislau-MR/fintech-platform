@@ -1,6 +1,7 @@
 package com.innowise.authservice.service;
 
 import com.innowise.authservice.entity.Credential;
+import com.innowise.authservice.entity.Role;
 import com.innowise.authservice.exception.InvalidTokenException;
 import com.nimbusds.jose.jwk.RSAKey;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,6 +29,9 @@ public class JwtService {
     public static final String CLAIM_TYPE = "type";
     public static final String TYPE_ACCESS = "access";
     public static final String TYPE_REFRESH = "refresh";
+    public static final String SERVICE_SUBJECT = "authservice";
+
+    private static final Duration SERVICE_TOKEN_TTL = Duration.ofMinutes(1);
 
     private final JwtEncoder jwtEncoder;
     private final JwtDecoder jwtDecoder;
@@ -58,6 +62,23 @@ public class JwtService {
         return generateToken(credential, TYPE_REFRESH, refreshTokenTtl);
     }
 
+    /**
+     * Short-lived ADMIN token that authservice attaches to its own calls to userservice
+     * (create the profile on registration, delete it during compensation). It has no user_id:
+     * it identifies the service, not a person.
+     */
+    public String generateServiceToken() {
+        Instant now = clock.instant();
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .subject(SERVICE_SUBJECT)
+                .issuedAt(now)
+                .expiresAt(now.plus(SERVICE_TOKEN_TTL))
+                .claim(CLAIM_ROLE, Role.ADMIN.name())
+                .claim(CLAIM_TYPE, TYPE_ACCESS)
+                .build();
+        return sign(claims);
+    }
+
     public long getAccessTokenTtlSeconds() {
         return accessTokenTtl.toSeconds();
     }
@@ -86,6 +107,10 @@ public class JwtService {
                 .claim(CLAIM_ROLE, credential.getRole().name())
                 .claim(CLAIM_TYPE, type)
                 .build();
+        return sign(claims);
+    }
+
+    private String sign(JwtClaimsSet claims) {
         JwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256)
                 .keyId(keyId)
                 .build();

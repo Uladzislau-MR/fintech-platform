@@ -147,6 +147,17 @@ class JwtServiceTest {
     }
 
     @Test
+    void serviceTokenIsShortLivedAdminTokenWithoutUserId() {
+        Jwt jwt = jwtDecoder.decode(jwtService.generateServiceToken());
+
+        assertThat(jwt.getSubject()).isEqualTo(JwtService.SERVICE_SUBJECT);
+        assertThat(jwt.getClaimAsString(JwtService.CLAIM_ROLE)).isEqualTo("ADMIN");
+        assertThat(jwt.getClaimAsString(JwtService.CLAIM_TYPE)).isEqualTo(JwtService.TYPE_ACCESS);
+        assertThat(jwt.hasClaim(JwtService.CLAIM_USER_ID)).isFalse();
+        assertThat(Duration.between(jwt.getIssuedAt(), jwt.getExpiresAt())).isEqualTo(Duration.ofMinutes(1));
+    }
+
+    @Test
     void accessTokenTtlIsReportedInSeconds() {
         assertThat(jwtService.getAccessTokenTtlSeconds()).isEqualTo(900L);
     }

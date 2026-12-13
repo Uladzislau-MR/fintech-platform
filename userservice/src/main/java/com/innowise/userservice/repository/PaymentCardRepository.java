@@ -15,6 +15,8 @@ public interface PaymentCardRepository extends JpaRepository<PaymentCard, Long>,
 
     long countByUserIdAndActiveTrue(Long userId);
 
+    boolean existsByIdAndUserId(Long id, Long userId);
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE PaymentCard c SET c.active = :active WHERE c.id = :id")
     int updateActiveById(@Param("id") Long id, @Param("active") boolean active);
