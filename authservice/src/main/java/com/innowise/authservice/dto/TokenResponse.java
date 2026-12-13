@@ -10,9 +10,9 @@ public record TokenResponse(
         long expiresIn
 ) {
 
-    public static final String BEARER = "Bearer";
+    public static final String TOKEN_TYPE_BEARER = "Bearer";
 
-    public static TokenResponse bearer(String accessToken, String refreshToken, long expiresIn) {
-        return new TokenResponse(accessToken, refreshToken, BEARER, expiresIn);
+    public static TokenResponse ofBearer(String accessToken, String refreshToken, long expiresIn) {
+        return new TokenResponse(accessToken, refreshToken, TOKEN_TYPE_BEARER, expiresIn);
     }
 }

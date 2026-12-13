@@ -79,7 +79,7 @@ public class AuthService {
     }
 
     private TokenResponse issueTokens(Credential credential, String refreshToken) {
-        return TokenResponse.bearer(
+        return TokenResponse.ofBearer(
                 jwtService.generateAccessToken(credential),
                 refreshToken,
                 jwtService.getAccessTokenTtlSeconds());
