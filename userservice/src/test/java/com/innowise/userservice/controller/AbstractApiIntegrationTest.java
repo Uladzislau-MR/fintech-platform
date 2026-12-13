@@ -1,7 +1,9 @@
 package com.innowise.userservice.controller;
 
+import com.innowise.userservice.config.SecurityConfig;
 import com.innowise.userservice.repository.PaymentCardRepository;
 import com.innowise.userservice.repository.UserRepository;
+import com.innowise.userservice.security.CurrentUser;
 import com.innowise.userservice.service.AbstractIntegrationTest;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
@@ -10,12 +12,16 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import java.time.LocalDate;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -41,9 +47,16 @@ abstract class AbstractApiIntegrationTest extends AbstractIntegrationTest {
 
     protected MockMvc mockMvc;
 
+    /**
+     * Requests go through the real security filters. By default they carry an ADMIN token
+     * (ADMIN may call every endpoint); a test can override it with .with(userJwt(id)) or .with(anonymous()).
+     */
     @BeforeEach
     void cleanUp() {
-        mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext)
+                .apply(springSecurity())
+                .defaultRequest(get("/").with(adminJwt()))
+                .build();
         cacheManager.getCacheNames().forEach(name -> {
             Cache cache = cacheManager.getCache(name);
             if (cache != null) {
@@ -52,6 +65,23 @@ abstract class AbstractApiIntegrationTest extends AbstractIntegrationTest {
         });
         paymentCardRepository.deleteAll();
         userRepository.deleteAll();
+    }
+
+    /**
+     * Token claims as authservice issues them; authorities are mapped by the application's own converter.
+     */
+    protected static JwtRequestPostProcessor adminJwt() {
+        return jwt()
+                .jwt(token -> token.subject("admin").claim(SecurityConfig.ROLE_CLAIM, "ADMIN"))
+                .authorities(SecurityConfig.roleAuthoritiesConverter());
+    }
+
+    protected static JwtRequestPostProcessor userJwt(long userId) {
+        return jwt()
+                .jwt(token -> token.subject("user" + userId)
+                        .claim(SecurityConfig.ROLE_CLAIM, "USER")
+                        .claim(CurrentUser.USER_ID_CLAIM, userId))
+                .authorities(SecurityConfig.roleAuthoritiesConverter());
     }
 
     protected static String userJson(String name, String email) {

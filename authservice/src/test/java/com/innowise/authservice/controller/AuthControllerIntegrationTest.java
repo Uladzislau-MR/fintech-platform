@@ -27,6 +27,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.exactly;
+import static com.github.tomakehurst.wiremock.client.WireMock.matching;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
@@ -85,9 +86,24 @@ class AuthControllerIntegrationTest extends AbstractIntegrationTest {
         assertThat(saved.getCreatedAt()).isNotNull();
         assertThat(saved.getUpdatedAt()).isNotNull();
 
-        USER_SERVICE.verify(postRequestedFor(urlEqualTo("/api/users")).withRequestBody(equalToJson("""
-                {"name": "Shura", "surname": "Balaganov", "birthDate": "1990-05-15", "email": "shura@example.com"}
-                """)));
+        USER_SERVICE.verify(postRequestedFor(urlEqualTo("/api/users"))
+                .withHeader("Authorization", matching("Bearer .+"))
+                .withRequestBody(equalToJson("""
+                        {"name": "Shura", "surname": "Balaganov", "birthDate": "1990-05-15", "email": "shura@example.com"}
+                        """)));
+    }
+
+    @Test
+    void callsToUserServiceCarryServiceTokenSignedByThisService() throws Exception {
+        stubCreateUser(USER_ID);
+
+        register("shura").andExpect(status().isCreated());
+
+        String authorization = USER_SERVICE.findAll(postRequestedFor(urlEqualTo("/api/users")))
+                .getFirst().getHeader("Authorization");
+        Jwt serviceToken = decodeWithJwks(authorization.substring("Bearer ".length()));
+        assertThat(serviceToken.getSubject()).isEqualTo("authservice");
+        assertThat(serviceToken.getClaimAsString("role")).isEqualTo("ADMIN");
     }
 
     @Test
@@ -126,7 +142,8 @@ class AuthControllerIntegrationTest extends AbstractIntegrationTest {
 
         register("shura").andExpect(status().isConflict());
 
-        USER_SERVICE.verify(exactly(1), deleteRequestedFor(urlEqualTo("/api/users/" + USER_ID)));
+        USER_SERVICE.verify(exactly(1), deleteRequestedFor(urlEqualTo("/api/users/" + USER_ID))
+                .withHeader("Authorization", matching("Bearer .+")));
         assertThat(credentialRepository.findByUsername("shura")).isEmpty();
     }
 
