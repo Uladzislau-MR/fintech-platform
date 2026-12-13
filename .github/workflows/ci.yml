@@ -2,9 +2,15 @@
 
 on:
   push:
+    paths:
+      - 'userservice/**'
+      - '.github/workflows/ci.yml'
   pull_request:
     branches:
       - master
+    paths:
+      - 'userservice/**'
+      - '.github/workflows/ci.yml'
 
 jobs:
   build-and-test:
