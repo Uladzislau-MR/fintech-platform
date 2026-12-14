@@ -1,0 +1,62 @@
+services:
+  postgres-orders:
+    image: postgres:16-alpine
+    container_name: postgres-orders-service
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-orders_db}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "${DB_PORT:-5435}:5432"
+    volumes:
+      - pgdata-orders:/var/lib/postgresql/data
+    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-orders_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis-orders:
+    image: redis:7-alpine
+    container_name: redis-orders-service
+    ports:
+      - "${REDIS_PORT:-6380}:6379"
+    restart: always
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  orderservice:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: orders-service
+    env_file:
+      - path: .env
+        required: false
+    depends_on:
+      postgres-orders:
+        condition: service_healthy
+      redis-orders:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      DB_URL: jdbc:postgresql://postgres-orders:5432/${POSTGRES_DB:-orders_db}
+      DB_USERNAME: ${POSTGRES_USER:-postgres}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      REDIS_HOST: redis-orders
+      REDIS_PORT: 6379
+      # userservice and authservice run in their own compose projects and publish 8081 / 8082 on the host
+      USER_SERVICE_URL: ${DOCKER_USER_SERVICE_URL:-http://host.docker.internal:8081}
+      AUTH_JWKS_URI: ${DOCKER_AUTH_JWKS_URI:-http://host.docker.internal:8082/.well-known/jwks.json}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${APP_PORT:-8083}:8083"
+    restart: always
+
+volumes:
+  pgdata-orders:

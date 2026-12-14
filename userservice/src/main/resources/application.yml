@@ -2,32 +2,21 @@ server:
   port: 8081
 
 spring:
-  datasource:
-    url: ${DB_URL:jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;MODE=PostgreSQL}
-    driver-class-name: org.h2.Driver
-    username: sa
-    password:
-
+  profiles:
+    default: local
   liquibase:
     enabled: true
     change-log: classpath:db/changelog/db.changelog-master.yaml
-
   jpa:
-    database-platform: org.hibernate.dialect.H2Dialect
-    show-sql: true
     hibernate:
       ddl-auto: validate
-    properties:
-      hibernate:
-        format_sql: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Public keys of authservice: tokens are validated locally, without calling authservice per request
+          jwk-set-uri: ${AUTH_JWKS_URI:http://localhost:8082/.well-known/jwks.json}
 
-  h2:
-    console:
-      enabled: true
-      path: /h2-console
-
-
-  data:
-    redis:
-      host: localhost
-      port: 6379
+cache:
+  redis:
+    time-to-live: 10m

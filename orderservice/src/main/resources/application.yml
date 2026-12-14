@@ -1,0 +1,39 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: orderservice
+  profiles:
+    default: local
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        # Loads lazy order items of a whole page in a few queries instead of one per order (N+1)
+        default_batch_fetch_size: 50
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Public keys of authservice: tokens are validated locally, without calling authservice per request
+          jwk-set-uri: ${AUTH_JWKS_URI:http://localhost:8082/.well-known/jwks.json}
+
+cache:
+  redis:
+    time-to-live: 10m
+
+userservice:
+  timeout: 3s
+  circuit-breaker:
+    # Open the circuit when at least half of the last 10 calls failed (once 5 calls were made)
+    sliding-window-size: 10
+    minimum-number-of-calls: 5
+    failure-rate-threshold: 50
+    # How long to stop calling userservice before trying again
+    wait-duration-in-open-state: 30s
