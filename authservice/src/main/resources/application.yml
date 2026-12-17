@@ -1,0 +1,23 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: authservice
+  profiles:
+    default: local
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+jwt:
+  access-token-ttl: 15m
+  refresh-token-ttl: 7d
+
+userservice:
+  connect-timeout: 3s
+  read-timeout: 5s
