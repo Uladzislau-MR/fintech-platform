@@ -1,0 +1,38 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: apigateway
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Public keys of authservice: tokens are validated at the edge, without calling authservice per request
+          jwk-set-uri: ${AUTH_JWKS_URI:http://localhost:8082/.well-known/jwks.json}
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # Defaults are for running from IDEA; in docker the URLs are set by docker-compose.yml.
+          # Paths are forwarded as they are (no StripPrefix): the services expect /api/... themselves.
+          routes:
+            - id: auth-service
+              uri: ${AUTH_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/auth/**
+            - id: user-service
+              uri: ${USER_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/users/**,/api/cards/**
+            - id: order-service
+              uri: ${ORDER_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/orders/**,/api/items/**
+            - id: payment-service
+              uri: ${PAYMENT_SERVICE_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/payments/**
+          httpclient:
+            connect-timeout: 3000
+            response-timeout: 10s

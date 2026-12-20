@@ -1,0 +1,45 @@
+server:
+  port: 8084
+
+spring:
+  application:
+    name: paymentservice
+  mongodb:
+    # Defaults are for running from IDEA (MongoDB from docker-compose.yml on localhost:27018)
+    uri: ${MONGODB_URI:mongodb://mongo:mongo@localhost:27018/payments_db?authSource=admin}
+    database: ${MONGODB_DATABASE:payments_db}
+  data:
+    mongodb:
+      # the collection and indexes are created by Mongock, not by Spring Data
+      auto-index-creation: false
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+        # no Java class names in headers: orderservice reads the JSON into its own class
+        spring.json.add.type.headers: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Public keys of authservice: tokens are validated locally, without calling authservice per request
+          jwk-set-uri: ${AUTH_JWKS_URI:http://localhost:8082/.well-known/jwks.json}
+
+mongock:
+  migration-scan-package: com.innowise.paymentservice.migration
+  transactional: false
+
+payment:
+  events-topic: payment-events
+  events-topic-partitions: 3
+  events-topic-replicas: 1
+  events-send-timeout: 10s
+
+# Payment gateway simulation: a random number, even -> SUCCESS, odd -> FAILED
+random-api:
+  url: ${RANDOM_API_URL:https://www.random.org}
+  timeout: 5s
