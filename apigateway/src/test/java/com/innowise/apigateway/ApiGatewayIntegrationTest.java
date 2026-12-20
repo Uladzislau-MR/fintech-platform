@@ -41,7 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Full flow through the real gateway on Netty: security filter chain -> route -> downstream service.
- * authservice, userservice and orderservice are replaced by WireMock; the fake authservice also serves the JWKS
+ * authservice, userservice, orderservice and paymentservice are replaced by WireMock; the fake authservice also serves the JWKS
  * with the public key of a test RSA key pair, so tokens are validated exactly as in production.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -50,6 +50,7 @@ class ApiGatewayIntegrationTest {
     private static final WireMockServer AUTH_SERVICE = startWireMock();
     private static final WireMockServer USER_SERVICE = startWireMock();
     private static final WireMockServer ORDER_SERVICE = startWireMock();
+    private static final WireMockServer PAYMENT_SERVICE = startWireMock();
 
     private static final RSAKey SIGNING_KEY = generateRsaKey();
     private static final RSAKey FOREIGN_KEY = generateRsaKey();
@@ -64,6 +65,7 @@ class ApiGatewayIntegrationTest {
         registry.add("AUTH_SERVICE_URL", AUTH_SERVICE::baseUrl);
         registry.add("USER_SERVICE_URL", USER_SERVICE::baseUrl);
         registry.add("ORDER_SERVICE_URL", ORDER_SERVICE::baseUrl);
+        registry.add("PAYMENT_SERVICE_URL", PAYMENT_SERVICE::baseUrl);
         registry.add("AUTH_JWKS_URI", () -> AUTH_SERVICE.baseUrl() + "/.well-known/jwks.json");
     }
 
@@ -72,12 +74,13 @@ class ApiGatewayIntegrationTest {
         AUTH_SERVICE.stop();
         USER_SERVICE.stop();
         ORDER_SERVICE.stop();
+        PAYMENT_SERVICE.stop();
     }
 
     @BeforeEach
     void setUp() {
         client = WebTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
-        for (WireMockServer server : new WireMockServer[]{AUTH_SERVICE, USER_SERVICE, ORDER_SERVICE}) {
+        for (WireMockServer server : new WireMockServer[]{AUTH_SERVICE, USER_SERVICE, ORDER_SERVICE, PAYMENT_SERVICE}) {
             server.resetAll();
             server.stubFor(any(anyUrl()).willReturn(aResponse().withStatus(200).withBody("ok")));
         }
@@ -205,6 +208,23 @@ class ApiGatewayIntegrationTest {
                 .expectStatus().isOk();
 
         ORDER_SERVICE.verify(getRequestedFor(urlEqualTo("/api/items")));
+    }
+
+    @Test
+    void paymentsAreRoutedToPaymentService() {
+        client.get().uri("/api/payments/users/7/summary").headers(h -> h.setBearerAuth(validToken())).exchange()
+                .expectStatus().isOk();
+
+        PAYMENT_SERVICE.verify(getRequestedFor(urlEqualTo("/api/payments/users/7/summary")));
+        assertThat(ORDER_SERVICE.findAll(anyRequestedFor(anyUrl()))).isEmpty();
+    }
+
+    @Test
+    void paymentsWithoutTokenAreRejected() {
+        client.post().uri("/api/payments").bodyValue("{}").exchange()
+                .expectStatus().isUnauthorized();
+
+        assertThat(PAYMENT_SERVICE.findAll(anyRequestedFor(anyUrl()))).isEmpty();
     }
 
     @Test

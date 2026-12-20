@@ -34,6 +34,8 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-webclient'
     // Circuit breaker around the userservice call
     implementation 'io.github.resilience4j:resilience4j-circuitbreaker:2.3.0'
+    // PAYMENT_COMPLETED events from paymentservice
+    implementation 'org.springframework.boot:spring-boot-starter-kafka'
 
     implementation 'org.mapstruct:mapstruct:1.5.5.Final'
 
@@ -50,6 +52,8 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-testcontainers'
     testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
     testImplementation 'org.testcontainers:testcontainers-postgresql'
+    testImplementation 'org.testcontainers:testcontainers-kafka'
+    testImplementation 'org.awaitility:awaitility'
     // Fake userservice for integration tests
     testImplementation 'org.wiremock:wiremock-standalone:3.13.1'
     testCompileOnly 'org.projectlombok:lombok'

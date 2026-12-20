@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 4-add-payment-failed-status
+      author: radkevich
+      changes:
+        - sql:
+            sql: ALTER TABLE orders DROP CONSTRAINT ck_orders_status
+        - sql:
+            sql: ALTER TABLE orders ADD CONSTRAINT ck_orders_status CHECK (status IN ('CREATED', 'PAID', 'PAYMENT_FAILED', 'SHIPPED', 'DELIVERED', 'CANCELLED'))
+      rollback:
+        - sql:
+            sql: ALTER TABLE orders DROP CONSTRAINT ck_orders_status
+        - sql:
+            sql: ALTER TABLE orders ADD CONSTRAINT ck_orders_status CHECK (status IN ('CREATED', 'PAID', 'SHIPPED', 'DELIVERED', 'CANCELLED'))

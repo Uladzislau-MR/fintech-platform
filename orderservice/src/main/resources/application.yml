@@ -17,6 +17,20 @@ spring:
       hibernate:
         # Loads lazy order items of a whole page in a few queries instead of one per order (N+1)
         default_batch_fetch_size: 50
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+    consumer:
+      group-id: orderservice
+      # a new consumer group starts from the oldest event, so no payment result is missed
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # unreadable JSON is logged and skipped instead of failing the listener in a loop
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+        # paymentservice sends no type headers: always read the JSON into our own event class
+        spring.json.value.default.type: com.innowise.orderservice.event.PaymentCompletedEvent
+        spring.json.use.type.headers: false
   security:
     oauth2:
       resourceserver:
@@ -37,3 +51,6 @@ userservice:
     failure-rate-threshold: 50
     # How long to stop calling userservice before trying again
     wait-duration-in-open-state: 30s
+
+payment:
+  events-topic: payment-events

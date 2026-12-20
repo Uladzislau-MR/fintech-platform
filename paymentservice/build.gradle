@@ -1,0 +1,122 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '4.1.1'
+    id 'io.spring.dependency-management' version '1.1.7'
+    id 'jacoco'
+    id 'org.sonarqube' version '7.6.0.18749'
+}
+
+group = 'com.innowise'
+version = '0.0.1-SNAPSHOT'
+description = 'paymentservice'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-data-mongodb'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    // Validates JWTs issued by authservice (public keys from its JWKS endpoint)
+    implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
+    // WebClient for the external random number API (payment gateway simulation)
+    implementation 'org.springframework.boot:spring-boot-starter-webclient'
+    // PAYMENT_COMPLETED events for orderservice
+    implementation 'org.springframework.boot:spring-boot-starter-kafka'
+
+    // Mongock: migrations for MongoDB (collection, schema validation, indexes)
+    implementation platform('io.mongock:mongock-bom:5.5.1')
+    implementation 'io.mongock:mongock-springboot-v3'
+    implementation 'io.mongock:mongodb-springdata-v4-driver'
+
+    implementation 'org.mapstruct:mapstruct:1.5.5.Final'
+
+    compileOnly 'org.projectlombok:lombok'
+    // Order matters: Lombok first, then the binding, then MapStruct
+    annotationProcessor 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok-mapstruct-binding:0.2.0'
+    annotationProcessor 'org.mapstruct:mapstruct-processor:1.5.5.Final'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
+    testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+    testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+    testImplementation 'org.testcontainers:testcontainers-mongodb'
+    testImplementation 'org.testcontainers:testcontainers-kafka'
+    testImplementation 'org.awaitility:awaitility'
+    // Fake random number API for integration tests
+    testImplementation 'org.wiremock:wiremock-standalone:3.13.1'
+    testCompileOnly 'org.projectlombok:lombok'
+    testAnnotationProcessor 'org.projectlombok:lombok'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs += ['-parameters']
+}
+
+tasks.named('compileJava') {
+    options.compilerArgs += ['-Amapstruct.unmappedTargetPolicy=ERROR']
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+    finalizedBy tasks.named('jacocoTestReport')
+}
+
+def jacocoExcludes = [
+        '**/*MapperImpl*',
+        '**/PaymentServiceApplication*'
+]
+
+jacocoTestReport {
+    dependsOn tasks.named('test')
+    reports {
+        xml.required = true
+        html.required = true
+    }
+    classDirectories.setFrom(files(classDirectories.files.collect {
+        fileTree(dir: it, exclude: jacocoExcludes)
+    }))
+}
+
+jacocoTestCoverageVerification {
+    dependsOn tasks.named('test')
+    classDirectories.setFrom(files(classDirectories.files.collect {
+        fileTree(dir: it, include: ['**/service/**'])
+    }))
+    violationRules {
+        rule {
+            limit {
+                counter = 'LINE'
+                value = 'COVEREDRATIO'
+                minimum = 0.80
+            }
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('jacocoTestCoverageVerification')
+}
+
+// ===== SonarCloud: separate project for this service =====
+sonar {
+    properties {
+        property "sonar.projectKey", "Uladzislau-MR_fintech-platform-paymentservice"
+        property "sonar.organization", "uladzislau-mr"
+        property "sonar.coverage.jacoco.xmlReportPaths", "build/reports/jacoco/test/jacocoTestReport.xml"
+        property "sonar.coverage.exclusions", "**/*MapperImpl*,**/PaymentServiceApplication*"
+    }
+}
+
+tasks.named('sonar') {
+    dependsOn tasks.named('jacocoTestReport')
+}
