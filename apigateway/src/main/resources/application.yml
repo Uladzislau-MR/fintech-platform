@@ -36,3 +36,14 @@ spring:
           httpclient:
             connect-timeout: 3000
             response-timeout: 10s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # only health is published; liveness and readiness groups for Kubernetes probes
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true

@@ -66,6 +66,18 @@ class AuthControllerIntegrationTest extends AbstractIntegrationTest {
         USER_SERVICE.resetAll();
     }
 
+    // ---------- Kubernetes probes ----------
+
+    @Test
+    void healthProbesAreUpWithoutToken() throws Exception {
+        mockMvc.perform(get("/actuator/health/liveness"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+        mockMvc.perform(get("/actuator/health/readiness"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+    }
+
     // ---------- register ----------
 
     @Test

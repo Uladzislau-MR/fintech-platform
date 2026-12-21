@@ -28,6 +28,8 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-liquibase'
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
+    // Health endpoints for Kubernetes liveness / readiness probes
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
     // Validates JWTs issued by authservice (public keys from its JWKS endpoint)
     implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
 

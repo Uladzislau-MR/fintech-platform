@@ -28,6 +28,8 @@ public class SecurityConfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**", "/.well-known/**", "/error").permitAll()
+                        // Kubernetes probes call these without a token
+                        .requestMatchers("/actuator/health/**").permitAll()
                         .anyRequest().authenticated())
                 // Requests without credentials to protected URLs get 401 (default would be 403)
                 .exceptionHandling(exceptions -> exceptions

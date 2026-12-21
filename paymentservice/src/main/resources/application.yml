@@ -43,3 +43,14 @@ payment:
 random-api:
   url: ${RANDOM_API_URL:https://www.random.org}
   timeout: 5s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # only health is published; liveness and readiness groups for Kubernetes probes
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
