@@ -54,3 +54,14 @@ userservice:
 
 payment:
   events-topic: payment-events
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # only health is published; liveness and readiness groups for Kubernetes probes
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true

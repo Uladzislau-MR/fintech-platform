@@ -116,6 +116,24 @@ class ApiGatewayIntegrationTest {
         AUTH_SERVICE.verify(postRequestedFor(urlEqualTo("/api/auth/refresh")));
     }
 
+    // ===== Kubernetes probes =====
+
+    @Test
+    void healthProbesAreUpWithoutToken() {
+        client.get().uri("/actuator/health/liveness").exchange()
+                .expectStatus().isOk()
+                .expectBody().jsonPath("$.status").isEqualTo("UP");
+        client.get().uri("/actuator/health/readiness").exchange()
+                .expectStatus().isOk()
+                .expectBody().jsonPath("$.status").isEqualTo("UP");
+    }
+
+    @Test
+    void otherActuatorEndpointsAreNotPublic() {
+        client.get().uri("/actuator/env").exchange()
+                .expectStatus().isUnauthorized();
+    }
+
     // ===== rejected at the edge =====
 
     @Test

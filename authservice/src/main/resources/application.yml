@@ -21,3 +21,14 @@ jwt:
 userservice:
   connect-timeout: 3s
   read-timeout: 5s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # only health is published; liveness and readiness groups for Kubernetes probes
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true

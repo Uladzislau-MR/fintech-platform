@@ -37,6 +37,8 @@ public class SecurityConfig {
                 .securityContextRepository(NoOpServerSecurityContextRepository.getInstance())
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers(HttpMethod.POST, PUBLIC_AUTH_ENDPOINTS).permitAll()
+                        // Kubernetes probes call these without a token
+                        .pathMatchers(HttpMethod.GET, "/actuator/health/**").permitAll()
                         .anyExchange().authenticated())
                 // Bearer token -> signature, expiry checked with the public keys from authservice JWKS.
                 // Missing or invalid token -> 401 with WWW-Authenticate: Bearer
